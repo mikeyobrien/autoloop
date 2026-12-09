@@ -134,4 +134,17 @@ describe("piAdapterScript", () => {
     const script = piAdapterScript(loop);
     expect(script).toContain('exec node dist/main.js pi-adapter "$@"');
   });
+
+  it("rejects empty or malformed selfCommand instead of emitting broken wrappers (f9ed201)", () => {
+    const emptyLoop = fakeLoop({ runtime: { selfCommand: "" } } as any);
+    expect(() => emitToolScript(emptyLoop)).toThrow("self command is empty");
+    expect(() => piAdapterScript(emptyLoop)).toThrow("self command is empty");
+
+    const badQuotes = fakeLoop({
+      runtime: { selfCommand: "'unterminated" },
+    } as any);
+    expect(() => emitToolScript(badQuotes)).toThrow(
+      "invalid self command quoting",
+    );
+  });
 });

@@ -63,4 +63,16 @@ describe("buildAutoloopCommand", () => {
     });
     expect(cmd.endsWith("'it'\\''s broken'")).toBe(true);
   });
+
+  it("preserves multi-word quoted selfCmd invocations for node runs", () => {
+    const task = makeTask({});
+    const cmd = buildAutoloopCommand(task, "kanban-task-abc", {
+      autoloopBin: "/opt/Node Runtime/bin/node",
+      selfCmd: "'/opt/Node Runtime/bin/node' '/opt/Auto Loop/dist/main.js'",
+      defaultPreset: "autocode",
+    });
+    expect(cmd).toBe(
+      "AUTOLOOP_KANBAN_TASK_ID='task-abc' AUTOLOOP_KANBAN_RUN_ID='kanban-task-abc' '/opt/Node Runtime/bin/node' '/opt/Auto Loop/dist/main.js' run 'autocode' 'fix bug'",
+    );
+  });
 });

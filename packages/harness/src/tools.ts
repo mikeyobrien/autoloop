@@ -1,7 +1,13 @@
-import { joinCsv, shellQuote } from "@mobrienv/autoloop-core";
+import { joinCsv, parseSelfCommand, shellQuote } from "@mobrienv/autoloop-core";
 import type { LoopContext } from "./index.js";
 
+function requireSelfCommand(loop: LoopContext): string {
+  parseSelfCommand(loop.runtime.selfCommand);
+  return loop.runtime.selfCommand.trim();
+}
+
 export function emitToolScript(loop: LoopContext): string {
+  const selfCmd = requireSelfCommand(loop);
   return (
     "#!/bin/sh\n" +
     "set -eu\n" +
@@ -45,7 +51,7 @@ export function emitToolScript(loop: LoopContext): string {
     "}\n" +
     "trap cleanup EXIT\n" +
     "if " +
-    loop.runtime.selfCommand +
+    selfCmd +
     ' "$@" >"$stdout_file" 2>"$stderr_file"; then\n' +
     "  status=0\n" +
     "else\n" +
@@ -64,11 +70,6 @@ export function emitToolScript(loop: LoopContext): string {
 }
 
 export function piAdapterScript(loop: LoopContext): string {
-  return (
-    "#!/bin/sh\n" +
-    "set -eu\n" +
-    "exec " +
-    loop.runtime.selfCommand +
-    ' pi-adapter "$@"\n'
-  );
+  const selfCmd = requireSelfCommand(loop);
+  return "#!/bin/sh\n" + "set -eu\n" + "exec " + selfCmd + ' pi-adapter "$@"\n';
 }

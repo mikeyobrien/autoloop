@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { resolveSelfCommand } from "@mobrienv/autoloop-core";
 import * as harness from "@mobrienv/autoloop-harness";
 import * as chains from "./chains.js";
 import { cliPrintEvent } from "./cli/event-printer.js";
@@ -42,7 +43,7 @@ async function main(): Promise<void> {
 
 async function dispatch(args: string[], argv: string[]): Promise<void> {
   const cmd = args[0] ?? "";
-  const selfCmd = selfCommand(argv);
+  const selfCmd = resolveSelfCommand(argv);
   const bundleRoot = resolveBundleRoot(argv);
 
   switch (cmd) {
@@ -260,26 +261,6 @@ const CLI_COMMANDS = [
 
 function isCliCommand(value: string): boolean {
   return [...CLI_COMMANDS, "--help", "-h", "--version", "-V"].includes(value);
-}
-
-function selfCommand(argv: string[]): string {
-  // Return a command that re-invokes this program. Always go through the
-  // running Node interpreter: argv[1] is the npm bin shim (shebang'd) on
-  // installed copies but a bare ESM file when driven as
-  // `node packages/cli/dist/main.js` from a checkout — exec'ing that
-  // directly makes /bin/sh interpret JavaScript (its `import` lines even
-  // resolve to ImageMagick's import(1)), silently breaking every generated
-  // tool wrapper and with it agent event emission.
-  const entry = argv[1];
-  if (!entry) return "autoloop";
-  // Single-binary builds (bun build --compile, Node SEA): execPath IS the
-  // CLI and argv[1] is a virtual bundle path (e.g. /$bunfs/...) that must
-  // not be passed back as an argument — re-invoke the binary bare.
-  const execBase = basename(process.execPath);
-  if (execBase !== "node" && !execBase.startsWith("node.")) {
-    return `'${process.execPath}'`;
-  }
-  return `'${process.execPath}' '${resolve(entry)}'`;
 }
 
 function resolveBundleRoot(argv: string[]): string {

@@ -48,9 +48,8 @@ export interface ResumeOptions {
   addIterations?: number;
   /**
    * Command that re-invokes the running CLI (same contract as run's
-   * selfCommand). Required for the regenerated run-dir tool wrappers: an
-   * empty value produced `if  "$@"` wrapper scripts after resume, so every
-   * post-resume emit failed with `command not found`.
+   * selfCommand). Omitted values fall back to `autoloop`. Wrapper generation
+   * rejects an empty or unquotable command.
    */
   selfCommand?: string;
   /** Backend override (parsed `-b` spec), applied via reloadLoop. */
@@ -268,7 +267,7 @@ export function buildResumeContext(
     },
     runtime: {
       runId: record.run_id,
-      selfCommand: options.selfCommand ?? "",
+      selfCommand: options.selfCommand?.trim() || "autoloop",
       promptOverride: null,
       backendOverride,
       configOverride,
