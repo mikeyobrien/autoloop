@@ -2,6 +2,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import {
+  isCoordinationTopic,
+  isCoreSystemTopic,
+  isOperatorTopic,
+  isRoutingTopic,
   joinCsv,
   jsonField,
   listText,
@@ -32,69 +36,16 @@ import type { IterationContext } from "./prompt.js";
 import { writeSuspendState } from "./suspend-state.js";
 import type { LoopContext } from "./types.js";
 
-const COORDINATION_TOPICS = new Set([
-  "issue.discovered",
-  "issue.resolved",
-  "slice.started",
-  "slice.verified",
-  "slice.committed",
-  "context.archived",
-  "chain.spawn",
-]);
-
 export function coordinationTopic(topic: string): boolean {
-  return COORDINATION_TOPICS.has(topic);
+  return isCoordinationTopic(topic);
 }
-
-const OPERATOR_TOPICS = new Set([
-  "operator.guidance",
-  "operator.guidance.consumed",
-]);
 
 export function operatorTopic(topic: string): boolean {
-  return OPERATOR_TOPICS.has(topic);
+  return isOperatorTopic(topic);
 }
 
-const CORE_SYSTEM_TOPICS = new Set([
-  "routing.jev.selected",
-  "iteration.start",
-  "iteration.finish",
-  "loop.start",
-  "loop.complete",
-  "loop.stop",
-  "review.start",
-  "review.finish",
-  "backend.start",
-  "backend.finish",
-  "backend.usage",
-  "event.invalid",
-  // Harness-written hook records: never agent emissions. Omitting these
-  // made latestAgentEventRecord treat a post_iteration hook's journal
-  // record as an invalid agent emit, journaling event.invalid with
-  // recent_event=loop.start and resetting topology routing every
-  // iteration for any preset with lifecycle hooks configured.
-  "hook.output",
-  "hook.suspend",
-  // Durable-wait lifecycle: harness-written. Omitting these would let
-  // latestAgentEventRecord treat wait.open/wait.close as the acting
-  // role's emit and reject them against topology.
-  "wait.open",
-  "wait.close",
-  // Policy guards (harness-written at the emit boundary). Omitting these
-  // made latestAgentEventRecord treat an audit violation as the acting
-  // role's emit and reject it against topology, resetting routing.
-  "policy.file_modification_violation",
-  "policy.frozen_path_violation",
-  // Harness-written guidance consumption marker (prompt.ts journals it
-  // whenever operator guidance is delivered into a prompt). Omitting it let
-  // latestAgentEventRecord treat it as the acting role's emit, rejecting the
-  // completion claim on the very iteration that consumed the guidance.
-  "operator.guidance.consumed",
-]);
-
 export function coreSystemTopic(topic: string): boolean {
-  if (CORE_SYSTEM_TOPICS.has(topic)) return true;
-  return topic.startsWith("wave.");
+  return isCoreSystemTopic(topic);
 }
 
 export function systemTopic(topic: string): boolean {
@@ -603,48 +554,7 @@ export function dispatchParallelJoinBase(topic: string): string {
 }
 
 export function routingTopic(topic: string): boolean {
-  const nonRouting = new Set([
-    "iteration.start",
-    "iteration.finish",
-    "loop.complete",
-    "loop.stop",
-    // A resume continues from where the run stopped; routing from the marker
-    // itself would allow every role on the first resumed iteration.
-    "loop.resume",
-    "review.start",
-    "review.finish",
-    "backend.start",
-    "backend.finish",
-    // Telemetry/observability emits, NOT routing. Without these the per-iteration
-    // `backend.usage` (and any `hook.output`) would clobber the routing position every
-    // cycle, collapsing topology backpressure to all-roles freedom after iteration 1 —
-    // letting the agent self-route and skip required intermediate steps.
-    "backend.usage",
-    "hook.output",
-    "routing.jev.selected",
-    "hook.suspend",
-    "event.invalid",
-    "operator.guidance",
-    "operator.guidance.consumed",
-    // Human-in-the-loop topics are not routing: a `human.ask` pause must not
-    // move the routing position, or the iteration after an ask would have an
-    // empty allowed-event set (no topology transition) and the agent would be
-    // unconstrained for that cycle. The ask.* topics are harness-written with
-    // fixed names; `human.ask` is the default ask event.
-    "human.ask",
-    "ask.pending",
-    "ask.answered",
-    "ask.timeout",
-    // Durable waits are not routing: parking must not move the handoff
-    // position. wait.request is the agent emit; wait.open/wait.close are
-    // harness-written.
-    "wait.request",
-    "wait.open",
-    "wait.close",
-    "",
-  ]);
-  if (nonRouting.has(topic)) return false;
-  return !coordinationTopic(topic);
+  return isRoutingTopic(topic);
 }
 
 interface EmitValidation {
