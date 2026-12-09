@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { parseSelfCommand } from "@mobrienv/autoloop-core";
 import {
   appendOperatorEvent,
   latestIterationForRun,
@@ -47,53 +48,7 @@ export function buildRunsPayload(
   return result;
 }
 
-export function splitSelfCommand(selfCmd: string): string[] {
-  const words: string[] = [];
-  let word = "";
-  let quote: "'" | '"' | null = null;
-  let escaped = false;
-  let started = false;
-
-  for (const char of selfCmd) {
-    if (escaped) {
-      word += char;
-      escaped = false;
-      started = true;
-      continue;
-    }
-    if (char === "\\" && quote !== "'") {
-      escaped = true;
-      started = true;
-      continue;
-    }
-    if (quote) {
-      if (char === quote) quote = null;
-      else word += char;
-      started = true;
-      continue;
-    }
-    if (char === "'" || char === '"') {
-      quote = char;
-      started = true;
-      continue;
-    }
-    if (/\s/.test(char)) {
-      if (started) {
-        words.push(word);
-        word = "";
-        started = false;
-      }
-      continue;
-    }
-    word += char;
-    started = true;
-  }
-
-  if (escaped || quote) throw new Error("invalid self command quoting");
-  if (started) words.push(word);
-  if (words.length === 0 || !words[0]) throw new Error("self command is empty");
-  return words;
-}
+export { parseSelfCommand as splitSelfCommand };
 
 export function apiRoutes(ctx: DashboardContext): Hono {
   const api = new Hono();
@@ -268,7 +223,7 @@ export function apiRoutes(ctx: DashboardContext): Hono {
     }
     args.push(prompt);
 
-    const [command, ...commandArgs] = splitSelfCommand(ctx.selfCmd);
+    const [command, ...commandArgs] = parseSelfCommand(ctx.selfCmd);
     const child = spawn(command, [...commandArgs, ...args], {
       cwd: ctx.projectDir,
       detached: true,

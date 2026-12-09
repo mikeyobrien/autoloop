@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from "node:http";
 import { join, resolve } from "node:path";
 import { createAdaptorServer } from "@hono/node-server";
+import { parseSelfCommand } from "@mobrienv/autoloop-core";
 import {
   installKanban,
   type KanbanContext,
@@ -37,7 +38,7 @@ export function dispatchKanban(
 
   const resolved = resolve(projectDir);
   const stateDir = join(resolved, ".autoloop");
-  const autoloopBin = selfCmd.replace(/^'(.*)'$/, "$1");
+  const [autoloopBin] = parseSelfCommand(selfCmd);
 
   const ctx: KanbanContext = {
     projectDir: resolved,

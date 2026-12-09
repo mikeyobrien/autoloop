@@ -10,6 +10,7 @@ import { execSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve, sep } from "node:path";
+import { parseSelfCommand } from "@mobrienv/autoloop-core";
 import type { KanbanHooksConfig } from "./config.js";
 import type { IPtyLike } from "./pty_session.js";
 import type { Task, TaskStore } from "./task_store.js";
@@ -25,6 +26,8 @@ import {
 export interface SpawnAutoloopOptions {
   /** Autoloop binary to exec. Resolved by the caller (e.g. CLI wrapper). */
   autoloopBin: string;
+  /** Full POSIX-quoted CLI re-invocation command (e.g. `'/usr/bin/node' '/path/to/main.js'`). */
+  selfCmd?: string;
   /** Preset to pass to `autoloop run` when the task has no explicit preset. */
   defaultPreset: string;
   /** Hook config. Defaults to `{before_run:"", after_run:"", timeout_ms:60_000}`. */
@@ -145,15 +148,18 @@ export function runHook(
 export function buildAutoloopCommand(
   task: Task,
   runId: string,
-  opts: { autoloopBin: string; defaultPreset: string },
+  opts: { autoloopBin: string; selfCmd?: string; defaultPreset: string },
 ): string {
   const preset = task.preset ?? opts.defaultPreset;
   const prompt =
     task.title + (task.description ? `\n\n${task.description}` : "");
+  const invocation = opts.selfCmd
+    ? parseSelfCommand(opts.selfCmd).map(shellEscape).join(" ")
+    : shellEscape(opts.autoloopBin);
   return (
     `AUTOLOOP_KANBAN_TASK_ID=${shellEscape(task.id)} ` +
     `AUTOLOOP_KANBAN_RUN_ID=${shellEscape(runId)} ` +
-    `${shellEscape(opts.autoloopBin)} run ${shellEscape(preset)} ${shellEscape(prompt)}`
+    `${invocation} run ${shellEscape(preset)} ${shellEscape(prompt)}`
   );
 }
 
@@ -191,6 +197,7 @@ export function spawnAutoloopForTask(
   if (!existed) {
     const cmd = buildAutoloopCommand(task, runId, {
       autoloopBin: opts.autoloopBin,
+      selfCmd: opts.selfCmd,
       defaultPreset: opts.defaultPreset,
     });
     tmuxNewSessionWithCommand(tmuxName, cwd, cols, rows, cmd);

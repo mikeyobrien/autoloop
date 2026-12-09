@@ -20,7 +20,7 @@ interface ResumeArgs {
 
 export async function dispatchResume(
   args: string[],
-  selfCmd = "",
+  selfCmd = "autoloop",
 ): Promise<void> {
   if (args.some((a) => a === "--help" || a === "-h")) {
     printResumeUsage();

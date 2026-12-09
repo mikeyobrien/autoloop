@@ -92,6 +92,7 @@ export function createKanbanRuntime(
     const cfg = loadKanbanConfig();
     const spawned = spawnFn(task, cols, rows, store, {
       autoloopBin: ctx.autoloopBin,
+      selfCmd: ctx.selfCmd,
       defaultPreset: cfg.defaultPreset,
       hooks: cfg.hooks,
     });
