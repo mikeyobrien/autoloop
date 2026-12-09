@@ -8,7 +8,7 @@ import {
   readRegistry,
   recentRuns,
 } from "../../src/registry/read.js";
-import { isLiveStatus } from "../../src/registry/types.js";
+import { countRunsByStatus, isLiveStatus } from "../../src/registry/types.js";
 
 const tmpDir = join(import.meta.dirname ?? ".", ".tmp-registry-read-test");
 const regFile = join(tmpDir, "registry.jsonl");
@@ -119,6 +119,26 @@ describe("activeRuns", () => {
     const active = activeRuns(regFile);
     expect(active).toHaveLength(2);
     expect(active.map((r) => r.run_id).sort()).toEqual(["r1", "r3"]);
+  });
+
+  it("counts every registry status, including parked waits", () => {
+    const counts = countRunsByStatus([
+      "running",
+      "waiting",
+      "waiting",
+      "completed",
+      "failed",
+      "timed_out",
+      "stopped",
+    ]);
+    expect(counts).toEqual({
+      running: 1,
+      waiting: 2,
+      completed: 1,
+      failed: 1,
+      timedOut: 1,
+      stopped: 1,
+    });
   });
 
   it("isLiveStatus covers running and waiting only", () => {

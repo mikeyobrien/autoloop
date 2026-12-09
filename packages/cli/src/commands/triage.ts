@@ -7,6 +7,7 @@
 import { join } from "node:path";
 import { readRunJournal } from "@mobrienv/autoloop-core/journal";
 import { readRegistry } from "@mobrienv/autoloop-core/registry/read";
+import { countRunsByStatus } from "@mobrienv/autoloop-core/registry/types";
 import { healthJson, listRunsJson } from "../loops/json.js";
 import { runDoctorChecks } from "./doctor.js";
 import { computeStats } from "./stats.js";
@@ -17,12 +18,17 @@ export function triageJson(projectDir: string): string {
   const doctor = runDoctorChecks(projectDir);
   const failures = doctor.filter((c) => c.status === "fail");
   const warnings = doctor.filter((c) => c.status === "warn");
+  const counts = countRunsByStatus(records.map((r) => r.status));
   const active = records.filter((r) => r.status === "running");
+  const waiting = records.filter((r) => r.status === "waiting");
 
   const commands: string[] = [];
   if (active.length > 0) {
     commands.push(`autoloop loops show ${active[0].run_id} --json`);
     commands.push(`autoloop loops watch ${active[0].run_id}`);
+  } else if (waiting.length > 0) {
+    commands.push(`autoloop loops show ${waiting[0].run_id} --json`);
+    commands.push(`autoloop resume ${waiting[0].run_id}`);
   } else {
     commands.push("autoloop list --json");
     commands.push('autoloop run <preset> "your task"');
@@ -34,7 +40,8 @@ export function triageJson(projectDir: string): string {
   return JSON.stringify(
     {
       quick_ref: {
-        active_runs: active.length,
+        active_runs: counts.running,
+        waiting_runs: counts.waiting,
         total_runs: records.length,
         doctor_failures: failures.length,
         doctor_warnings: warnings.length,
@@ -60,6 +67,7 @@ export function renderTriage(projectDir: string): string {
     `autoloop triage — ${projectDir}`,
     "",
     `  active runs:     ${q.active_runs} (${q.total_runs} total)`,
+    `  waiting runs:    ${q.waiting_runs}`,
     `  doctor:          ${q.doctor_failures} failure(s), ${q.doctor_warnings} warning(s)`,
     "",
     "Next commands:",

@@ -18,6 +18,7 @@ export type {
   RegistryStatus,
   RunCurrentStep,
   RunRecord,
+  RunStatusCounts,
 } from "./types.js";
-export { isLiveStatus } from "./types.js";
+export { countRunsByStatus, isLiveStatus } from "./types.js";
 export { appendRegistryEntry } from "./update.js";

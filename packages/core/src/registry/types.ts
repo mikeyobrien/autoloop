@@ -6,9 +6,76 @@ export type RegistryStatus =
   | "timed_out"
   | "stopped";
 
+export interface RunStatusCounts {
+  running: number;
+  waiting: number;
+  completed: number;
+  failed: number;
+  timedOut: number;
+  stopped: number;
+}
+
+/**
+ * Count records by registry status. The switch is exhaustive: adding a
+ * `RegistryStatus` member fails here until the new status has a bucket, which
+ * is what kept `waiting` out of stats and triage after it landed.
+ */
+export function countRunsByStatus(
+  statuses: readonly RegistryStatus[],
+): RunStatusCounts {
+  const counts: RunStatusCounts = {
+    running: 0,
+    waiting: 0,
+    completed: 0,
+    failed: 0,
+    timedOut: 0,
+    stopped: 0,
+  };
+  for (const status of statuses) {
+    switch (status) {
+      case "running":
+        counts.running++;
+        break;
+      case "waiting":
+        counts.waiting++;
+        break;
+      case "completed":
+        counts.completed++;
+        break;
+      case "failed":
+        counts.failed++;
+        break;
+      case "timed_out":
+        counts.timedOut++;
+        break;
+      case "stopped":
+        counts.stopped++;
+        break;
+      default: {
+        const unreachable: never = status;
+        return unreachable;
+      }
+    }
+  }
+  return counts;
+}
+
 /** A run that still owns the loop identity: live backend, or parked wait. */
 export function isLiveStatus(status: RegistryStatus): boolean {
-  return status === "running" || status === "waiting";
+  switch (status) {
+    case "running":
+    case "waiting":
+      return true;
+    case "completed":
+    case "failed":
+    case "timed_out":
+    case "stopped":
+      return false;
+    default: {
+      const unreachable: never = status;
+      return unreachable;
+    }
+  }
 }
 
 export interface RunRecord {

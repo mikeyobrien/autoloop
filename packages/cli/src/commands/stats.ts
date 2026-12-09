@@ -9,12 +9,17 @@ import { join } from "node:path";
 import { collectUsage } from "@mobrienv/autoloop-core";
 import { readRunJournal } from "@mobrienv/autoloop-core/journal";
 import { readRegistry } from "@mobrienv/autoloop-core/registry/read";
-import type { RunRecord } from "@mobrienv/autoloop-core/registry/types";
+import {
+  countRunsByStatus,
+  isLiveStatus,
+  type RunRecord,
+} from "@mobrienv/autoloop-core/registry/types";
 
 export interface PresetStats {
   preset: string;
   runs: number;
   running: number;
+  waiting: number;
   completed: number;
   failed: number;
   stopped: number;
@@ -69,13 +74,13 @@ export function computeStats(
   }
   const stats: PresetStats[] = [];
   for (const [preset, runs] of byPreset) {
-    const running = runs.filter((r) => r.status === "running");
-    const completed = runs.filter((r) => r.status === "completed");
-    const failed = runs.filter(
-      (r) => r.status === "failed" || r.status === "timed_out",
-    );
-    const stopped = runs.filter((r) => r.status === "stopped");
-    const finished = runs.length - running.length;
+    const counts = countRunsByStatus(runs.map((r) => r.status));
+    const running = counts.running;
+    const waiting = counts.waiting;
+    const completed = counts.completed;
+    const failed = counts.failed + counts.timedOut;
+    const stopped = counts.stopped;
+    const finished = runs.length - running - waiting;
     // A run is gate-verified when its persisted outcome says so; fall back to
     // `status === "completed"` for records written before the outcome ledger.
     const verified = runs.filter((r) =>
@@ -89,16 +94,17 @@ export function computeStats(
           ? run.cost_usd
           : collectUsage(journalForRun(run.run_id), run.run_id).totals.costUsd;
     }
-    const finishedRuns = runs.filter((r) => r.status !== "running");
+    const finishedRuns = runs.filter((r) => !isLiveStatus(r.status));
     stats.push({
       preset,
       runs: runs.length,
-      running: running.length,
-      completed: completed.length,
-      failed: failed.length,
-      stopped: stopped.length,
+      running,
+      waiting,
+      completed,
+      failed,
+      stopped,
       verified: verified.length,
-      successRate: finished > 0 ? completed.length / finished : null,
+      successRate: finished > 0 ? completed / finished : null,
       avgIterations: average(finishedRuns.map((r) => r.iteration)),
       avgDurationS: average(
         finishedRuns
@@ -128,6 +134,7 @@ export function renderStats(projectDir: string, stats: PresetStats[]): string {
     "fail",
     "stop",
     "live",
+    "wait",
     "success",
     "avg_iters",
     "avg_secs",
@@ -142,6 +149,7 @@ export function renderStats(projectDir: string, stats: PresetStats[]): string {
     String(s.failed),
     String(s.stopped),
     String(s.running),
+    String(s.waiting),
     s.successRate === null ? "-" : `${Math.round(s.successRate * 100)}%`,
     s.avgIterations === null ? "-" : s.avgIterations.toFixed(1),
     s.avgDurationS === null ? "-" : String(Math.round(s.avgDurationS)),

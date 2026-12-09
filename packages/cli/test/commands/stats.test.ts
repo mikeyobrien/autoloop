@@ -77,6 +77,23 @@ describe("computeStats", () => {
     expect(stats[0].failed).toBe(1);
   });
 
+  it("keeps parked waits out of the finished rate (#76)", () => {
+    // Before waiting had its own bucket, a parked run was neither running nor
+    // finished-excluded, so it halved the success rate and diluted averages.
+    const stats = computeStats(
+      [
+        record({ run_id: "a", status: "completed", iteration: 4 }),
+        record({ run_id: "b", status: "waiting", iteration: 1 }),
+      ],
+      () => [],
+    );
+    expect(stats[0].waiting).toBe(1);
+    expect(stats[0].running).toBe(0);
+    expect(stats[0].completed).toBe(1);
+    expect(stats[0].successRate).toBeCloseTo(1, 6);
+    expect(stats[0].avgIterations).toBeCloseTo(4, 6);
+  });
+
   it("counts gate-verified outcomes and computes cost-per-verified", () => {
     const records = [
       // Verified via persisted outcome, with persisted cost.
