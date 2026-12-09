@@ -13,6 +13,7 @@ export * from "./duration.js";
 export * from "./events/decode.js";
 export * from "./events/encode.js";
 export * from "./events/guards.js";
+export * from "./events/topics.js";
 export * from "./events/types.js";
 export * from "./helpers.js";
 export * from "./json.js";
